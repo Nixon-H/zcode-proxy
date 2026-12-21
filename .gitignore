@@ -1,0 +1,12 @@
+# Local credentials and runtime state — never commit these
+.env
+.env.*
+cache/
+
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+
+# Local backup copies kept for operator reference
+*.bak-*
+proxy.py.bak-*

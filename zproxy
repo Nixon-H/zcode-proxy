@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# zproxy - control the local OpenAI-compatible proxy in front of Mistral.
+# Serves zcode (and anything else) on 127.0.0.1:$PORT, translating reasoning
+# levels and caching responses. Backed by the zcode-proxy systemd user unit.
+set -uo pipefail
+
+HOME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+UNIT="zcode-proxy.service"
+PORT="${ZCODE_PROXY_PORT:-8766}"
+BASE="http://127.0.0.1:$PORT"
+
+usage() {
+  cat <<EOF
+usage: m <command>
+
+  start     start the proxy
+  stop      stop the proxy
+  restart   restart the proxy
+  status    systemd status
+  logs      follow the journal
+  stats     prompt-cache + disk-cache hit rates
+  health    liveness check
+  models    list models the proxy exposes
+  cache     cache size and entry count
+  clear     wipe the disk cache
+  test      send one real request through the proxy
+EOF
+}
+
+case "${1:-status}" in
+  start)   systemctl --user start "$UNIT"   && echo "proxy started on $BASE" ;;
+  stop)    systemctl --user stop "$UNIT"    && echo "proxy stopped" ;;
+  restart) systemctl --user restart "$UNIT" && echo "proxy restarted on $BASE" ;;
+  status)  systemctl --user status "$UNIT" --no-pager -l | head -20 ;;
+  logs)    journalctl --user -u "$UNIT" -f ;;
+  stats)   curl -sf "$BASE/stats" | python3 -m json.tool ;;
+  health)  curl -sf "$BASE/health" && echo ;;
+  models)  curl -sf "$BASE/v1/models" | python3 -m json.tool ;;
+  cache)   printf 'size: '; du -sh "$HOME_DIR/cache" | cut -f1
+           printf 'entries: '; ls "$HOME_DIR/cache" 2>/dev/null | wc -l ;;
+  clear)   rm -f "$HOME_DIR/cache"/*.json && echo "cache cleared" ;;
+  test)    curl -sf -X POST "$BASE/v1/chat/completions" \
+             -H 'Content-Type: application/json' \
+             -d '{"model":"deepseek-v4.1-flash","messages":[{"role":"user","content":"say ok"}],"max_tokens":20}' \
+           | python3 -c 'import json,sys; print(json.load(sys.stdin)["choices"][0]["message"]["content"])' ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac
