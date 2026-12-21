@@ -46,6 +46,18 @@ m-test         # one real request through the proxy
 Backed by the `zcode-proxy` systemd user unit (`Restart=always`, enabled at
 login). Aliases live at the end of `~/.zshrc`.
 
+
+## Development
+
+The proxy is stdlib-only. Run the offline unit tests with:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The tests cover request translation, response/SSE normalization, cache expiry,
+and LRU eviction. They do not call Mistral or require an API key.
+
 ## Models
 
 | Alias | Mistral ID | Context | Reasoning levels |

@@ -109,7 +109,10 @@ def _mistral_key():
     except Exception:
         pass
     import re
-    m = re.search(r"mstrl_[A-Za-z0-9_-]+", PROVIDER_CONFIG.read_text())
+    try:
+        m = re.search(r"mstrl_[A-Za-z0-9_-]+", PROVIDER_CONFIG.read_text())
+    except OSError:
+        return ""
     return m.group(0) if m else ""
 
 
@@ -392,8 +395,12 @@ def cache_put(key, data):
         total = sum(p.stat().st_size for p in CACHE_DIR.glob("*.json"))
         if total > MAX_BYTES:  # LRU evict oldest until under ceiling
             for p in sorted(CACHE_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime):
-                p.unlink(missing_ok=True)
-                total -= p.stat().st_size if p.exists() else 0
+                try:
+                    size = p.stat().st_size
+                    p.unlink()
+                except OSError:
+                    continue
+                total -= size
                 if total <= MAX_BYTES:
                     break
     except Exception:
